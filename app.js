@@ -5,7 +5,7 @@ const clearButton = document.getElementById("clearButton");
 const statusText = document.getElementById("status");
 
 const storageKey = "jarvis-web-history-v2";
-const apiUrl = "https://jarvis-api-775940061074.us-central1.run.app/chat";
+const apiUrl = window.JARVIS_CONFIG?.apiUrl || "";
 
 function saveHistory() {
   localStorage.setItem(storageKey, chat.innerHTML);
@@ -57,6 +57,12 @@ async function sendMessage(text) {
   const cleanText = text.trim();
 
   if (!cleanText) {
+    return;
+  }
+
+  if (!apiUrl) {
+    addMessage("JARVIS", "El backend todavía no está configurado.");
+    statusText.textContent = "Backend no configurado";
     return;
   }
 
