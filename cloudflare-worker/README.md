@@ -27,3 +27,15 @@ window.JARVIS_CONFIG = {
 ```
 
 Haz commit y push de `config.js` para publicarlo en GitHub Pages.
+
+## Búsqueda Google
+
+El Worker puede usar Google Programmable Search. Crea un motor de búsqueda y
+obtén su ID (`CX`) y una API key. Configúralos como secretos:
+
+```bash
+npx wrangler secret put GOOGLE_SEARCH_API_KEY
+npx wrangler secret put GOOGLE_SEARCH_CX
+```
+
+No pongas estos valores en GitHub ni en `config.js`.

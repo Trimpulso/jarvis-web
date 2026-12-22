@@ -4,6 +4,45 @@ const corsHeaders = (allowedOrigin) => ({
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 });
 
+async function googleSearch(query, env) {
+  if (!env.GOOGLE_SEARCH_API_KEY || !env.GOOGLE_SEARCH_CX) {
+    return { unavailable: true, results: [] };
+  }
+
+  const url = new URL("https://www.googleapis.com/customsearch/v1");
+  url.searchParams.set("key", env.GOOGLE_SEARCH_API_KEY);
+  url.searchParams.set("cx", env.GOOGLE_SEARCH_CX);
+  url.searchParams.set("q", query);
+  url.searchParams.set("num", "5");
+
+  const response = await fetch(url);
+  if (!response.ok) {
+    return { unavailable: true, results: [], status: response.status };
+  }
+
+  const data = await response.json();
+  return {
+    unavailable: false,
+    results: (data.items || []).map((item) => ({
+      title: item.title,
+      url: item.link,
+      snippet: item.snippet || "",
+    })),
+  };
+}
+
+function searchQuery(message) {
+  const text = normalized(message);
+  if (!/\b(busca|buscar|revisa|revisar|informacion en la web|información en la web)\b/.test(text)) {
+    return null;
+  }
+  return text
+    .replace(/^(busca|buscar|revisa|revisar)\s*/i, "")
+    .replace(/\b(informacion|información)\b.*\b(web|internet)\b/i, "")
+    .replace(/\b(en la web|en internet)\b/g, "")
+    .trim() || message;
+}
+
 function normalized(text) {
   return text
     .normalize("NFD")
@@ -99,12 +138,33 @@ export default {
       return Response.json({ reply: quickReply, mode: "deterministic" }, { headers });
     }
 
+    const query = searchQuery(message);
+    let searchContext = "";
+    let searchResults = [];
+    if (query) {
+      const search = await googleSearch(query, env);
+      if (search.unavailable) {
+        return Response.json({
+          reply: "La búsqueda web no está configurada todavía. Falta GOOGLE_SEARCH_API_KEY y GOOGLE_SEARCH_CX en los secretos del Worker.",
+          mode: "search-unconfigured",
+        }, { headers });
+      }
+      searchResults = search.results;
+      searchContext = searchResults.length
+        ? `Resultados de búsqueda verificables:\n${searchResults.map((item, index) => `${index + 1}. ${item.title}\n${item.url}\n${item.snippet}`).join("\n\n")}`
+        : "La búsqueda no devolvió resultados.";
+    }
+
     try {
+      const profileName = payload.profile?.name ? `El usuario dijo que se llama ${payload.profile.name}.` : "No hay un nombre recordado.";
+      const history = Array.isArray(payload.history)
+        ? payload.history.map((item) => `${item.role}: ${item.content}`).join("\n")
+        : "";
       const result = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
         messages: [
           {
             role: "system",
-            content: "Eres Jarvis, un asistente personal chileno. Responde en español claro y útil. No afirmes tener acceso a datos en tiempo real ni a herramientas que no existen. Si no sabes algo, dilo y explica cómo verificarlo. Sé breve salvo que pidan detalle.",
+            content: `Eres Jarvis, un asistente personal chileno. ${profileName} Responde en español claro y útil. Si hay resultados de búsqueda, resume solo esos resultados y cita sus URLs. No inventes coincidencias ni afirmes haber buscado si no hay resultados.\n\nHistorial:\n${history}\n\n${searchContext}`,
           },
           { role: "user", content: message },
         ],
@@ -114,7 +174,11 @@ export default {
         throw new Error("El modelo no devolvió texto.");
       }
 
-      return Response.json({ reply: result.response, mode: "model" }, { headers });
+      return Response.json({
+        reply: result.response,
+        mode: searchResults.length ? "search-model" : "model",
+        sources: searchResults,
+      }, { headers });
     } catch (error) {
       return Response.json(
         { error: "No fue posible generar una respuesta.", details: error.message },
