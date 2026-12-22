@@ -1,7 +1,6 @@
 const chat = document.getElementById("chat");
 const textInput = document.getElementById("textInput");
 const sendButton = document.getElementById("sendButton");
-const voiceButton = document.getElementById("voiceButton");
 const clearButton = document.getElementById("clearButton");
 const statusText = document.getElementById("status");
 
@@ -29,21 +28,6 @@ function loadHistory() {
   }
 }
 
-function speak(text) {
-  if (!("speechSynthesis" in window)) {
-    return;
-  }
-
-  window.speechSynthesis.cancel();
-
-  const speech = new SpeechSynthesisUtterance(text);
-  speech.lang = "es-CL";
-  speech.rate = 1;
-  speech.pitch = 0.9;
-
-  window.speechSynthesis.speak(speech);
-}
-
 async function getJarvisReply(userMessage) {
   const response = await fetch(apiUrl, {
     method: "POST",
@@ -58,7 +42,7 @@ async function getJarvisReply(userMessage) {
   let data;
   try {
     data = await response.json();
-  } catch (e) {
+  } catch (error) {
     throw new Error(`El servidor devolvió una respuesta no válida (${response.status} ${response.statusText}).`);
   }
 
@@ -79,23 +63,17 @@ async function sendMessage(text) {
   addMessage("TÚ", cleanText);
   textInput.value = "";
   sendButton.disabled = true;
-  voiceButton.disabled = true;
   statusText.textContent = "Jarvis está pensando...";
 
   try {
     const reply = await getJarvisReply(cleanText);
     addMessage("JARVIS", reply);
-    speak(reply);
     statusText.textContent = "Sistema listo";
   } catch (error) {
-    addMessage(
-      "JARVIS",
-      `No pude conectar con Gemini: ${error.message}`
-    );
+    addMessage("JARVIS", `No pude conectar con el servidor: ${error.message}`);
     statusText.textContent = "Error de conexión";
   } finally {
     sendButton.disabled = false;
-    voiceButton.disabled = false;
   }
 }
 
@@ -120,46 +98,5 @@ clearButton.addEventListener("click", () => {
   localStorage.removeItem(storageKey);
   addMessage("JARVIS", "Historial eliminado. Sistemas listos.");
 });
-
-const SpeechRecognition =
-  window.SpeechRecognition || window.webkitSpeechRecognition;
-
-if (!SpeechRecognition) {
-  voiceButton.disabled = true;
-  voiceButton.textContent = "Voz no disponible en este navegador";
-} else {
-  const recognition = new SpeechRecognition();
-
-  recognition.lang = "es-CL";
-  recognition.interimResults = false;
-  recognition.continuous = false;
-
-  voiceButton.addEventListener("click", () => {
-    recognition.start();
-  });
-
-  recognition.addEventListener("start", () => {
-    voiceButton.textContent = "Escuchando... habla ahora";
-    statusText.textContent = "Micrófono activo";
-  });
-
-  recognition.addEventListener("result", (event) => {
-    const userVoiceText = event.results[0][0].transcript;
-    sendMessage(userVoiceText);
-  });
-
-  recognition.addEventListener("end", () => {
-    voiceButton.textContent = "Hablar con Jarvis";
-
-    if (!window.speechSynthesis.speaking) {
-      statusText.textContent = "Sistema listo";
-    }
-  });
-
-  recognition.addEventListener("error", () => {
-    voiceButton.textContent = "Hablar con Jarvis";
-    statusText.textContent = "No pude usar el micrófono. Revisa los permisos.";
-  });
-}
 
 loadHistory();

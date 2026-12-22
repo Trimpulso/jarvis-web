@@ -186,18 +186,6 @@ button:disabled {
   cursor: not-allowed;
 }
 
-#voiceButton {
-  width: 100%;
-  margin-top: 12px;
-  background: transparent;
-  color: var(--azul);
-  border: 1px solid var(--azul);
-}
-
-#voiceButton:hover:not(:disabled) {
-  background: rgba(0, 240, 255, 0.1);
-}
-
 #clearButton {
   width: 100%;
   margin-top: 12px;

@@ -9,18 +9,17 @@
 <body>
   <main class="app">
     <h1>JARVIS</h1>
-    <p id="status">Sistema listo</p>
+    <p id="status" role="status">Sistema listo</p>
 
     <section id="chat">
-      <p><strong>JARVIS:</strong> Hola. Soy tu primera interfaz web.</p>
+      <p><strong>JARVIS:</strong> Hola. Soy tu interfaz web.</p>
     </section>
 
     <div>
-      <input id="textInput" type="text" placeholder="Escribe un mensaje">
+      <input id="textInput" type="text" placeholder="Escribe un mensaje" aria-label="Mensaje">
       <button id="sendButton" type="button">Enviar</button>
     </div>
 
-    <button id="voiceButton" type="button">Hablar con Jarvis</button>
     <button id="clearButton" type="button">Borrar chat</button>
 
     <script src="app.js"></script>
