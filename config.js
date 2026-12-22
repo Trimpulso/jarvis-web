@@ -1,3 +1,3 @@
 window.JARVIS_CONFIG = {
-  apiUrl: "",
+  apiUrl: "https://jarvis-api.job-llanos.workers.dev/chat",
 };
