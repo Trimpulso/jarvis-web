@@ -43,6 +43,31 @@ function searchQuery(message) {
     .trim() || message;
 }
 
+function relevantSources(message, sources) {
+  if (!Array.isArray(sources) || sources.length === 0) return [];
+  const terms = normalized(message).split(/\s+/).filter((term) => term.length > 3);
+  const chunks = [];
+
+  for (const source of sources) {
+    const text = String(source.text || "").replace(/\s+/g, " ").trim();
+    if (!text) continue;
+    const paragraphs = text.split(/(?<=[.!?])\s+|\n+/);
+    for (const paragraph of paragraphs) {
+      if (!paragraph.trim()) continue;
+      const score = terms.reduce(
+        (total, term) => total + (normalized(paragraph).includes(term) ? 1 : 0),
+        0
+      );
+      chunks.push({ name: source.name, text: paragraph.slice(0, 1200), score });
+    }
+  }
+
+  return chunks
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 8)
+    .filter((chunk) => chunk.score > 0 || chunks.length <= 8);
+}
+
 function normalized(text) {
   return text
     .normalize("NFD")
@@ -138,6 +163,11 @@ export default {
       return Response.json({ reply: quickReply, mode: "deterministic" }, { headers });
     }
 
+    const sources = relevantSources(message, payload.sources);
+    const sourceContext = sources.length
+      ? `Fuentes cargadas por el usuario:\n${sources.map((source) => `[${source.name}] ${source.text}`).join("\n\n")}`
+      : "";
+
     const query = searchQuery(message);
     let searchContext = "";
     let searchResults = [];
@@ -164,7 +194,7 @@ export default {
         messages: [
           {
             role: "system",
-            content: `Eres Jarvis, un asistente personal chileno. ${profileName} Responde en español claro y útil. Si hay resultados de búsqueda, resume solo esos resultados y cita sus URLs. No inventes coincidencias ni afirmes haber buscado si no hay resultados.\n\nHistorial:\n${history}\n\n${searchContext}`,
+            content: `Eres Jarvis, un asistente personal chileno. ${profileName} Responde en español claro y útil. Si hay fuentes cargadas, responde principalmente con ellas y menciona el nombre de la fuente. Si hay resultados de búsqueda, resume solo esos resultados y cita sus URLs. No inventes coincidencias ni afirmes haber buscado si no hay resultados.\n\nHistorial:\n${history}\n\n${sourceContext}\n\n${searchContext}`,
           },
           { role: "user", content: message },
         ],
@@ -176,7 +206,7 @@ export default {
 
       return Response.json({
         reply: result.response,
-        mode: searchResults.length ? "search-model" : "model",
+        mode: searchResults.length ? "search-model" : sources.length ? "sources-model" : "model",
         sources: searchResults,
       }, { headers });
     } catch (error) {

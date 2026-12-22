@@ -11,6 +11,17 @@
     <h1>JARVIS</h1>
     <p id="status" role="status">Sistema listo</p>
 
+    <section class="notebook-panel" aria-label="Notebooks">
+      <label for="notebookSelect">Tema / notebook</label>
+      <select id="notebookSelect">
+        <option value="">General</option>
+      </select>
+      <input id="notebookName" type="text" placeholder="Nombre del tema">
+      <button id="addNotebook" type="button">Agregar tema</button>
+      <input id="sourceFile" type="file" accept=".txt,.md,.csv,text/plain,text/markdown">
+      <button id="addSource" type="button">Agregar fuente a tema</button>
+    </section>
+
     <section id="chat">
       <p><strong>JARVIS:</strong> Hola. Soy tu interfaz web.</p>
     </section>

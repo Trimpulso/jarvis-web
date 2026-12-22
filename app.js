@@ -3,15 +3,63 @@ const textInput = document.getElementById("textInput");
 const sendButton = document.getElementById("sendButton");
 const clearButton = document.getElementById("clearButton");
 const statusText = document.getElementById("status");
+const notebookSelect = document.getElementById("notebookSelect");
+const notebookName = document.getElementById("notebookName");
+const addNotebook = document.getElementById("addNotebook");
+const sourceFile = document.getElementById("sourceFile");
+const addSource = document.getElementById("addSource");
 
 const storageKey = "jarvis-web-history-v2";
 const profileKey = "jarvis-web-profile-v1";
 const conversationKey = "jarvis-web-conversation-v1";
+const notebooksKey = "jarvis-web-notebooks-v1";
 const apiUrl = window.JARVIS_CONFIG?.apiUrl || "";
 
 let profile = JSON.parse(localStorage.getItem(profileKey) || "{}");
 let conversation = JSON.parse(localStorage.getItem(conversationKey) || "[]");
 let awaitingName = false;
+let notebooks = JSON.parse(localStorage.getItem(notebooksKey) || "[]");
+
+function renderNotebooks() {
+  notebookSelect.innerHTML = '<option value="">General</option>';
+  for (const notebook of notebooks) {
+    const option = document.createElement("option");
+    option.value = notebook.id;
+    option.textContent = notebook.name;
+    notebookSelect.appendChild(option);
+  }
+}
+
+renderNotebooks();
+
+addNotebook.addEventListener("click", () => {
+  const name = notebookName.value.trim();
+  if (!name) return;
+  notebooks.push({ id: crypto.randomUUID(), name, sources: [] });
+  localStorage.setItem(notebooksKey, JSON.stringify(notebooks));
+  notebookName.value = "";
+  renderNotebooks();
+  notebookSelect.value = notebooks.at(-1).id;
+});
+
+addSource.addEventListener("click", async () => {
+  const notebookId = notebookSelect.value;
+  const file = sourceFile.files?.[0];
+  if (!notebookId || !file) {
+    statusText.textContent = notebookId ? "Selecciona una fuente" : "Selecciona un tema";
+    return;
+  }
+  if (file.size > 500 * 1024) {
+    statusText.textContent = "La fuente debe pesar menos de 500 KB";
+    return;
+  }
+  const text = await file.text();
+  const notebook = notebooks.find((item) => item.id === notebookId);
+  notebook.sources.push({ name: file.name, text });
+  localStorage.setItem(notebooksKey, JSON.stringify(notebooks));
+  sourceFile.value = "";
+  statusText.textContent = `Fuente agregada a ${notebook.name}`;
+});
 
 function rememberProfile(nextProfile) {
   profile = { ...profile, ...nextProfile };
@@ -63,7 +111,8 @@ async function getJarvisReply(userMessage) {
     body: JSON.stringify({
       message: userMessage,
       profile,
-      history: conversation.slice(-12)
+      history: conversation.slice(-12),
+      sources: notebooks.find((item) => item.id === notebookSelect.value)?.sources || []
     })
   });
 
